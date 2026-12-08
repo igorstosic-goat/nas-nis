@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Naš Niš — mapa grada</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#fff;--glass:rgba(22,24,28,.72);--line:rgba(255,255,255,.14);--fix:#ff5a3c;--idea:#ffc021;--keep:#2fc46b;--blue:#2f7bff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#111;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+#map{position:absolute;inset:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.glass{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px}
+#head{position:absolute;top:16px;left:18px;text-shadow:0 1px 8px rgba(0,0,0,.6);pointer-events:none}
+#head h1{margin:0;font-size:34px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+.live{font-size:12px;font-weight:700;background:#e5342a;border-radius:6px;padding:3px 8px;letter-spacing:.04em}
+#head p{margin:4px 0 0;font-size:14px;opacity:.95}
+#tools{position:absolute;top:16px;right:16px;display:flex;gap:4px;padding:5px}
+#tools button{height:40px;min-width:40px;padding:0 12px;border-radius:10px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+#tools button:hover,#tools button.on{background:rgba(255,255,255,.14)}
+#tools svg{width:18px;height:18px}
+#filters{position:absolute;left:18px;top:112px;display:flex;flex-direction:column;gap:8px}
+.chip{display:flex;align-items:center;gap:10px;padding:9px 14px 9px 10px;border-radius:12px;font-weight:600;min-width:170px}
+.chip .dot{width:14px;height:14px;border-radius:50%}
+.chip .n{margin-left:auto;opacity:.75;font-weight:500}
+.chip.off{opacity:.45}
+#add{position:absolute;left:18px;bottom:34px;background:var(--blue);border-radius:14px;padding:14px 20px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#add.on{background:#fff;color:#111}
+#hint{position:absolute;left:50%;top:84px;transform:translateX(-50%);padding:10px 16px;display:none;font-weight:600}
+.pin{width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.45);cursor:pointer;transition:transform .15s}
+.pin:hover{transform:rotate(-45deg) scale(1.15)}
+.pin svg{transform:rotate(45deg);width:17px;height:17px;fill:#111}
+.pin.fix svg{fill:#fff}
+#panel{position:absolute;right:16px;top:72px;width:360px;max-height:calc(100% - 100px);overflow:auto;padding:20px;display:none}
+#panel h2{margin:6px 0 8px;font-size:22px;line-height:1.2}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;color:#111}
+.close{position:absolute;right:10px;top:10px;width:36px;height:36px;border-radius:10px;font-size:22px}
+.close:hover{background:rgba(255,255,255,.12)}
+.photo{width:100%;border-radius:10px;margin:8px 0;display:block}
+.steps{display:flex;gap:4px;margin:14px 0 6px}
+.steps div{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}
+.steps div.done{background:var(--keep)}
+.stlab{display:flex;justify-content:space-between;font-size:12px;opacity:.75}
+.acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.btn{background:rgba(255,255,255,.12);border-radius:10px;padding:10px 14px;font-weight:600}
+.btn.pri{background:var(--blue)}
+.btn.voted{background:var(--keep);color:#06210f}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px;opacity:.85}
+input,textarea,select{width:100%;font:inherit;font-size:16px;color:#fff;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:10px;padding:10px}
+textarea{min-height:90px;resize:vertical}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cats button{padding:10px 4px;border-radius:10px;background:rgba(255,255,255,.08);font-weight:600;font-size:13px;border:2px solid transparent}
+.cats button.sel{border-color:#fff}
+#tour{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:18px 20px;display:none}
+#tour small{font-weight:700;opacity:.7;letter-spacing:.04em}
+#tour h3{margin:4px 0 6px;font-size:21px}
+#tour p{margin:0;opacity:.9}
+#tour .row{display:flex;gap:8px;align-items:center;margin-top:12px}
+#tour .row .end{margin-left:auto;opacity:.8}
+.maplibregl-ctrl-attrib{font-size:11px}
+.sample{font-size:12px;opacity:.65;margin-top:12px}
+@media(max-width:700px){
+ #head h1{font-size:24px}#head p{font-size:12px}
+ #tools{top:auto;bottom:96px;right:12px;flex-direction:column}
+ #tools .lbl{display:none}
+ #filters{top:auto;bottom:96px;left:12px}.chip{min-width:0;padding:7px 10px}
+ #add{left:12px;right:12px;bottom:24px;text-align:center}
+ #panel{left:0;right:0;bottom:0;top:auto;width:auto;max-height:70%;border-radius:18px 18px 0 0}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="head">
+  <h1>Naš Niš <span class="live">● UŽIVO</span></h1>
+  <p id="clock">&nbsp;</p>
+  <p id="wx">&nbsp;</p>
+</div>
+
+<div id="tools" class="glass">
+  <button id="bTour" title="Obilazak"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg><span class="lbl">Obilazak</span></button>
+  <button id="b3d" class="on" title="3D zgrade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5M3 17l9 5 9-5"/></svg><span class="lbl">3D</span></button>
+  <button id="bRot" title="Okreći kameru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></button>
+  <button id="bHome" title="Centar grada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></button>
+</div>
+
+<div id="filters"></div>
+<button id="add">+ Predloži nešto</button>
+<div id="hint" class="glass">Klikni na mapu gde se nalazi ono što predlažeš</div>
+<div id="panel" class="glass"></div>
+<div id="tour" class="glass"></div>
+
+<div id="err" class="glass" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100% - 32px));padding:22px;z-index:9"></div>
+<script>
+window.showErr=function(t){var e=document.getElementById('err');e.style.display='block';e.innerHTML='<h2 style="margin:0 0 8px">Mapa ne može da se učita ovde</h2><p style="margin:0 0 10px">Ovaj prikaz blokira satelitske snimke i biblioteku za mape. Preuzmi fajl (Download), pa ga otvori duplim klikom iz foldera Downloads, tako da se otvori u Chrome-u ili Safariju.</p><p style="margin:0;font-size:12px;opacity:.6"></p>';e.lastChild.textContent='Detalj: '+t;};
+window.addEventListener('error',function(ev){showErr(ev.message||'greška')});
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js" crossorigin="anonymous"></script>
+<script>
+if(typeof maplibregl==='undefined'){showErr('biblioteka za mape nije učitana')}else{
+const CAT={
+  fix:{name:'Popraviti',color:'var(--fix)',hex:'#ff5a3c',icon:'<path d="M22 19l-9-9a5 5 0 0 0-6.6-6.6l3.3 3.3-2.8 2.8L3.6 6.2A5 5 0 0 0 10.2 12.8l9 9z"/>'},
+  idea:{name:'Ideje',color:'var(--idea)',hex:'#ffc021',icon:'<path d="M9 21h6v-2H9zm3-19a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>'},
+  keep:{name:'Čuvati',color:'var(--keep)',hex:'#2fc46b',icon:'<path d="M12 21l-1.4-1.3C5.4 15 2 12 2 8.3 2 5.3 4.4 3 7.4 3c1.7 0 3.4.8 4.6 2.1C13.2 3.8 14.9 3 16.6 3 19.6 3 22 5.3 22 8.3c0 3.7-3.4 6.7-8.6 11.4z"/>'}
+};
+const STAGES=['Prijavljeno','Skupljamo ljude','Akcija zakazana','Urađeno'];
+
+// Primeri — lokacije su približne, služe samo za prototip
+const SAMPLE=[
+ {id:'s1',cat:'keep',lat:43.3247,lng:21.8958,title:'Niška tvrđava',desc:'Srce grada. Predlog: redovne volonterske akcije čišćenja bedema i zelenih površina, i table sa pričom o svakoj kapiji.',votes:312,people:41,stage:1},
+ {id:'s2',cat:'keep',lat:43.3233,lng:21.8963,title:'Stambol kapija',desc:'Glavni ulaz u Tvrđavu. Da ostane bez reklamnih panoa i da se noću lepo osvetli.',votes:187,people:12,stage:0},
+ {id:'s3',cat:'keep',lat:43.3204,lng:21.8970,title:'Kazandžijsko sokače',desc:'Najstarija sačuvana čaršijska ulica. Čuvati fasade i stare zanate.',votes:240,people:18,stage:0},
+ {id:'s4',cat:'fix',lat:43.3219,lng:21.8928,title:'Oštećena staza na keju Nišave',desc:'Popucale ploče i rupe na pešačkoj stazi, opasno za kolica i bicikle.',votes:96,people:9,stage:1},
+ {id:'s5',cat:'fix',lat:43.3158,lng:21.9045,title:'Ne radi rasveta u parku',desc:'Pola svetiljki ne radi, park je mračan već od 17h.',votes:74,people:3,stage:0},
+ {id:'s6',cat:'fix',lat:43.3282,lng:21.9120,title:'Divlja deponija pored reke',desc:'Gomila građevinskog otpada i kesa na obali. Akcija čišćenja + prijava JKP-u.',votes:131,people:27,stage:2},
+ {id:'s7',cat:'idea',lat:43.3226,lng:21.9010,title:'Biciklistička staza duž keja',desc:'Neprekinuta staza od Tvrđave do Ćele kule, odvojena od pešaka.',votes:402,people:35,stage:1},
+ {id:'s8',cat:'idea',lat:43.3256,lng:21.8940,title:'Letnji bioskop u Tvrđavi',desc:'Besplatne projekcije petkom, platno i projektor iz donacija.',votes:268,people:22,stage:0},
+ {id:'s9',cat:'idea',lat:43.3192,lng:21.8984,title:'Česme na Obrenovićevoj',desc:'Dve česme sa pijaćom vodom na šetalištu, leti je ovde 40°.',votes:155,people:6,stage:0},
+ {id:'s10',cat:'fix',lat:43.3175,lng:21.8915,title:'Nepristupačan prelaz',desc:'Visok ivičnjak bez rampe, osobe u kolicima ne mogu da pređu.',votes:88,people:5,stage:3}
+];
+
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let user=store.get('nn_points',[]);
+let voted=store.get('nn_voted',{});
+let joined=store.get('nn_joined',{});
+const all=()=>SAMPLE.concat(user);
+const on={fix:true,idea:true,keep:true};
+
+const HOME={center:[21.8975,43.3215],zoom:15.6,pitch:62,bearing:-28};
+const map=new maplibregl.Map({
+ container:'map',...HOME,maxPitch:80,antialias:true,attributionControl:{compact:true},
+ style:{version:8,
+  glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  sources:{
+   sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Snimak © Esri, Maxar, Earthstar Geographics'},
+   omt:{type:'vector',url:'https://tiles.openfreemap.org/planet',attribution:'© OpenStreetMap saradnici · OpenFreeMap'}
+  },
+  layers:[
+   {id:'sat',type:'raster',source:'sat',paint:{'raster-saturation':-.05,'raster-contrast':.05}},
+   {id:'bld',type:'fill-extrusion',source:'omt','source-layer':'building',minzoom:13,
+    paint:{'fill-extrusion-color':['interpolate',['linear'],['coalesce',['get','render_height'],8],0,'#d9cbb6',20,'#e8dccb',60,'#c9d3dc'],
+     'fill-extrusion-height':['coalesce',['get','render_height'],8],
+     'fill-extrusion-base':['coalesce',['get','render_min_height'],0],
+     'fill-extrusion-opacity':.88}},
+   {id:'streets',type:'symbol',source:'omt','source-layer':'transportation_name',minzoom:14,
+    layout:{'symbol-placement':'line','text-field':['coalesce',['get','name:sr-Latn'],['get','name:latin'],['get','name']],'text-font':['Noto Sans Regular'],'text-size':12},
+    paint:{'text-color':'#fff','text-halo-color':'rgba(0,0,0,.75)','text-halo-width':1.4}},
+   {id:'water-name',type:'symbol',source:'omt','source-layer':'water_name',
+    layout:{'text-field':['coalesce',['get','name:sr-Latn'],['get','name:latin'],['get','name']],'text-font':['Noto Sans Italic'],'text-size':14},
+    paint:{'text-color':'#9fd2ff','text-halo-color':'rgba(0,0,0,.6)','text-halo-width':1.2}},
+   {id:'places',type:'symbol',source:'omt','source-layer':'place',filter:['in',['get','class'],['literal',['suburb','quarter','neighbourhood','village','hamlet']]],
+    layout:{'text-field':['upcase',['coalesce',['get','name:sr-Latn'],['get','name:latin'],['get','name']]],'text-font':['Noto Sans Bold'],'text-size':13,'text-letter-spacing':.08},
+    paint:{'text-color':'#fff','text-halo-color':'rgba(0,0,0,.8)','text-halo-width':1.6}}
+  ]}
+});
+map.on('error',e=>console.warn(e&&e.error));
+let tilesOk=false;map.on('data',e=>{if(e.dataType==='source')tilesOk=true});
+setTimeout(()=>{if(!tilesOk)showErr('snimci mape se ne preuzimaju (nema pristupa serverima mapa)')},12000);
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
+
+// sat i vreme
+const DAYS=['nedelja','ponedeljak','utorak','sreda','četvrtak','petak','subota'];
+const MON=['januar','februar','mart','april','maj','jun','jul','avgust','septembar','oktobar','novembar','decembar'];
+const tick=()=>{const d=new Date();document.getElementById('clock').textContent=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} · ${DAYS[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}`};
+tick();setInterval(tick,15000);
+const WX={0:'vedro',1:'pretežno vedro',2:'delimično oblačno',3:'oblačno',45:'magla',48:'magla',51:'rosulja',61:'slaba kiša',63:'kiša',65:'jaka kiša',71:'slab sneg',73:'sneg',75:'jak sneg',80:'pljuskovi',95:'grmljavina'};
+fetch('https://api.open-meteo.com/v1/forecast?latitude=43.32&longitude=21.90&current=temperature_2m,weather_code,wind_speed_10m')
+ .then(r=>r.json()).then(j=>{const c=j.current;document.getElementById('wx').textContent=`${Math.round(c.temperature_2m)}° · ${WX[c.weather_code]||''} · vetar ${Math.round(c.wind_speed_10m)} km/h`}).catch(()=>{});
+
+// filteri
+const filtersEl=document.getElementById('filters');
+function renderFilters(){
+ filtersEl.innerHTML=Object.entries(CAT).map(([k,c])=>`<button class="chip glass ${on[k]?'':'off'}" data-k="${k}"><span class="dot" style="background:${c.color}"></span>${c.name}<span class="n">${all().filter(p=>p.cat===k).length}</span></button>`).join('');
+}
+filtersEl.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;on[b.dataset.k]=!on[b.dataset.k];renderFilters();renderPins()});
+
+// pinovi
+let markers=[];
+function renderPins(){
+ markers.forEach(m=>m.remove());markers=[];
+ all().filter(p=>on[p.cat]).forEach(p=>{
+  const el=document.createElement('div');el.className='pin '+p.cat;el.style.background=CAT[p.cat].hex;
+  el.innerHTML=`<svg viewBox="0 0 24 24">${CAT[p.cat].icon}</svg>`;el.title=p.title;
+  el.addEventListener('click',ev=>{ev.stopPropagation();openPoint(p.id)});
+  markers.push(new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([p.lng,p.lat]).addTo(map));
+ });
+}
+
+// panel
+const panel=document.getElementById('panel');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function openPoint(id,fly=true){
+ const p=all().find(x=>x.id===id);if(!p)return;
+ const c=CAT[p.cat],v=voted[id]?1:0,j=joined[id]?1:0;
+ panel.style.display='block';
+ panel.innerHTML=`<button class="close" data-x>×</button>
+  <span class="tag" style="background:${c.hex}">${c.name}</span>
+  <h2>${esc(p.title)}</h2>
+  ${p.photo?`<img class="photo" src="${p.photo}" alt="">`:''}
+  <div>${esc(p.desc)}</div>
+  <div class="steps">${STAGES.map((s,i)=>`<div class="${i<=p.stage?'done':''}"></div>`).join('')}</div>
+  <div class="stlab"><span>${STAGES[p.stage]}</span><span>${p.votes+v} podrška · ${p.people+j} volontera</span></div>
+  <div class="acts">
+   <button class="btn ${v?'voted':''}" data-vote>${v?'✓ Podržavaš':'Podržavam'}</button>
+   <button class="btn ${j?'voted':'pri'}" data-join>${j?'✓ U akciji si':'Pridružujem se akciji'}</button>
+  </div>
+  ${p.id.startsWith('s')?'<div class="sample">Primer tačke za prototip; lokacija je približna.</div>':'<div class="sample">Tvoj predlog, sačuvan samo u ovom pretraživaču.</div>'}`;
+ panel.querySelector('[data-x]').onclick=()=>panel.style.display='none';
+ panel.querySelector('[data-vote]').onclick=()=>{voted[id]=!voted[id];store.set('nn_voted',voted);openPoint(id,false)};
+ panel.querySelector('[data-join]').onclick=()=>{joined[id]=!joined[id];store.set('nn_joined',joined);openPoint(id,false)};
+ if(fly)map.flyTo({center:[p.lng,p.lat],zoom:17.2,pitch:60,duration:1400,offset:[innerWidth>700?-160:0,innerWidth>700?0:-120]});
+}
+
+// dodavanje
+const addBtn=document.getElementById('add'),hint=document.getElementById('hint');
+let adding=false;
+addBtn.onclick=()=>{adding=!adding;addBtn.classList.toggle('on',adding);addBtn.textContent=adding?'Otkaži':'+ Predloži nešto';hint.style.display=adding?'block':'none';map.getCanvas().style.cursor=adding?'crosshair':''};
+map.on('click',e=>{if(!adding)return;addBtn.click();openForm(e.lngLat)});
+function openForm(ll){
+ let cat='fix',photo='';
+ panel.style.display='block';
+ panel.innerHTML=`<button class="close" data-x>×</button><h2>Novi predlog</h2>
+  <form id="f">
+   <label>Šta je u pitanju?</label>
+   <div class="cats">${Object.entries(CAT).map(([k,c])=>`<button type="button" data-c="${k}" class="${k===cat?'sel':''}" style="color:${c.hex}">${c.name}</button>`).join('')}</div>
+   <label for="ft">Naslov</label><input id="ft" required maxlength="80" placeholder="npr. Polomljena klupa kod fontane">
+   <label for="fd">Opis</label><textarea id="fd" maxlength="600" placeholder="Šta treba uraditi i zašto je važno?"></textarea>
+   <label for="fp">Fotografija (bez lica i tablica)</label><input id="fp" type="file" accept="image/*">
+   <div class="acts"><button class="btn pri" type="submit">Objavi na mapi</button></div>
+  </form>`;
+ panel.querySelector('[data-x]').onclick=()=>panel.style.display='none';
+ panel.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cat=b.dataset.c;panel.querySelectorAll('[data-c]').forEach(x=>x.classList.toggle('sel',x===b))});
+ panel.querySelector('#fp').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const s=Math.min(1,900/img.width),cv=document.createElement('canvas');cv.width=img.width*s;cv.height=img.height*s;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);photo=cv.toDataURL('image/jpeg',.75)};img.src=URL.createObjectURL(f)};
+ panel.querySelector('#f').onsubmit=ev=>{ev.preventDefault();
+  const p={id:'u'+Date.now(),cat,lat:ll.lat,lng:ll.lng,title:panel.querySelector('#ft').value.trim(),desc:panel.querySelector('#fd').value.trim(),photo,votes:0,people:0,stage:0};
+  if(!p.title)return;user.push(p);store.set('nn_points',user);on[cat]=true;renderFilters();renderPins();openPoint(p.id,false)};
+}
+
+// obilazak
+const TOUR=[{t:'Dobrodošli u Naš Niš',d:'Mapa grada iz vazduha na kojoj građani beleže šta treba popraviti, šta je dobra ideja i šta treba čuvati. Bez čekanja: predlog, podrška, akcija.',cam:HOME}]
+ .concat(['s1','s7','s6','s3','s10'].map(id=>{const p=SAMPLE.find(x=>x.id===id);return{t:p.title,d:p.desc,cam:{center:[p.lng,p.lat],zoom:17.3,pitch:65,bearing:Math.random()*120-60},id}}))
+ .concat([{t:'Tvoj red',d:'Klikni „Predloži nešto”, pa na mesto na mapi. Kad se skupi dovoljno ljudi, predlog postaje akcija sa datumom.',cam:{...HOME,zoom:14.8,bearing:20}}]);
+const tourEl=document.getElementById('tour');let ti=0;
+function showTour(){const s=TOUR[ti];tourEl.style.display='block';
+ tourEl.innerHTML=`<small>${ti+1} OD ${TOUR.length}</small><h3>${esc(s.t)}</h3><p>${esc(s.d)}</p>
+  <div class="row"><button class="btn" data-p ${ti?'':'disabled style="opacity:.35"'}>Nazad</button><button class="btn pri" data-n>${ti<TOUR.length-1?'Dalje':'Kraj'}</button><button class="end btn" data-e>Završi obilazak</button></div>`;
+ map.flyTo({...s.cam,duration:2600,essential:true});
+ tourEl.querySelector('[data-p]').onclick=()=>{if(ti){ti--;showTour()}};
+ tourEl.querySelector('[data-n]').onclick=()=>{if(ti<TOUR.length-1){ti++;showTour()}else endTour()};
+ tourEl.querySelector('[data-e]').onclick=endTour;
+}
+function endTour(){tourEl.style.display='none';document.getElementById('bTour').classList.remove('on')}
+document.getElementById('bTour').onclick=e=>{ti=0;panel.style.display='none';e.currentTarget.classList.add('on');showTour()};
+
+// alati
+document.getElementById('b3d').onclick=e=>{const b=e.currentTarget;b.classList.toggle('on');map.setLayoutProperty('bld','visibility',b.classList.contains('on')?'visible':'none')};
+document.getElementById('bHome').onclick=()=>map.flyTo({...HOME,duration:1800});
+let spinning=false;
+function spin(){if(!spinning)return;map.rotateTo(map.getBearing()+40,{duration:8000,easing:t=>t});}
+map.on('moveend',()=>{if(spinning)spin()});
+document.getElementById('bRot').onclick=e=>{spinning=!spinning;e.currentTarget.classList.toggle('on',spinning);if(spinning)spin();else map.stop()};
+map.on('mousedown',()=>{if(spinning){spinning=false;document.getElementById('bRot').classList.remove('on')}});
+
+renderFilters();
+map.on('load',renderPins);
+}
+</script>
+</body>
+</html>
